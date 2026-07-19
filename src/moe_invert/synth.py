@@ -1,16 +1,16 @@
 """A synthetic MoE victim model for CPU smoke tests.
 
-Running gpt-oss-20b needs a GPU box. To exercise extraction -> training -> evaluation
--> figures end to end on a laptop, this module provides a fake model whose routers
-have the same *shape of behaviour* as a real one:
+Running gpt-oss-20b needs a GPU box. To exercise extraction -> training ->
+evaluation -> figures end to end on a laptop, this is a fake model whose routers
+behave like a real one in the three ways the pipeline depends on:
 
 * deterministic given the token sequence (paper §6: routing is a deterministic
   function of the prefix, up to floating-point error);
 * context-dependent, so selections at position t depend on tokens < t and a
   sequence decoder can beat a per-token classifier;
-* non-uniform, so per-layer entropy sits below ``log2 C(n, k)``.
+* non-uniform, so per-layer entropy sits below log2 C(n, k).
 
-It is a stand-in for measurement, not a claim about any real model's routing.
+It stands in for measurement. It is not a claim about any real model's routing.
 """
 
 from __future__ import annotations
@@ -23,10 +23,10 @@ from torch import nn
 
 
 class SyntheticTopKRouter(nn.Module):
-    """Mirrors the ``(logits, scores, indices)`` contract of transformers' routers.
+    """Mirrors the (logits, scores, indices) contract of transformers' routers.
 
-    The class name ends in ``TopKRouter`` so ``routers.find_routers`` discovers it
-    exactly like a real one, which keeps the extraction path under test.
+    The class name ends in TopKRouter so routers.find_routers discovers it exactly
+    like a real one, which keeps the extraction path under test.
     """
 
     def __init__(self, hidden_dim: int, num_experts: int, top_k: int):
@@ -44,7 +44,7 @@ class SyntheticTopKRouter(nn.Module):
 
 
 class SyntheticMoE(nn.Module):
-    """Toy 'victim': embed, build a causal context, route at every layer."""
+    """Toy victim: embed, build a causal context, route at every layer."""
 
     def __init__(
         self,
@@ -69,8 +69,8 @@ class SyntheticMoE(nn.Module):
         with torch.no_grad():
             self.embed.weight.normal_(0.0, 1.0, generator=gen)
             # A fixed per-layer rotation makes each layer route differently while
-            # keeping all layers correlated through the shared embedding, which is
-            # the redundancy structure the mutual-information analysis looks at.
+            # leaving them correlated through the shared embedding. That correlation
+            # is the redundancy the MI analysis measures.
             mixers = torch.stack(
                 [
                     torch.linalg.qr(torch.randn(hidden_dim, hidden_dim, generator=gen))[0]
@@ -86,7 +86,7 @@ class SyntheticMoE(nn.Module):
             param.requires_grad_(False)
 
     def _causal_context(self, x: torch.Tensor) -> torch.Tensor:
-        """Running mean over the prefix — cheap, strictly causal, deterministic."""
+        """Running mean over the prefix: cheap, strictly causal, deterministic."""
         positions = torch.arange(1, x.shape[1] + 1, device=x.device, dtype=x.dtype)
         return x.cumsum(dim=1) / positions.view(1, -1, 1)
 
@@ -113,8 +113,8 @@ def build(cfg) -> SyntheticMoE:
 def write_corpus(path, docs: int = 4000, words: int = 120, seed: int = 0):
     """Generate the Zipf-distributed toy corpus that configs/smoke.yaml expects.
 
-    The Zipf-ish word distribution is what gives the frequency analysis (Fig. 5)
-    a real spread of common and rare tokens.
+    The Zipf-ish word distribution is what gives the frequency analysis (Fig. 5) a
+    spread of common and rare tokens instead of a uniform blur.
 
         python -m moe_invert.synth --out data/smoke_corpus.txt
     """
@@ -142,8 +142,8 @@ class SyntheticTokenizer:
         self.eos_token_id = 0
 
     def __call__(self, text: str, add_special_tokens: bool = False):
-        # crc32 rather than hash(): str hashing is salted per process, and the whole
-        # point of the synthetic path is that reruns reproduce the same traces.
+        # crc32 rather than hash(), which is salted per process. Reruns have to
+        # reproduce the same traces.
         ids = [
             (zlib.crc32(word.encode()) % (self.vocab_size - 1)) + 1 for word in text.split()
         ]

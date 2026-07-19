@@ -1,15 +1,15 @@
 """Instrumentation of a victim MoE model's routers.
 
-The threat model (paper §3) says the adversary sees *only* the selected expert
-indices: no router logits, no router weights, no hidden states, no expert outputs.
-This module is the one place that touches the victim model, and it deliberately
-keeps nothing but the top-k index tensor.
+Under the threat model (paper §3) the adversary sees the selected expert indices and
+nothing else: no router logits, no router weights, no hidden states, no expert
+outputs. This module is the one place that touches the victim model, and it keeps
+nothing but the top-k index tensor.
 
 In transformers 5.5.x the MoE families that matter here (gpt_oss, olmoe, qwen3_moe)
-all route through a `*TopKRouter` submodule whose forward returns
-``(router_logits, router_scores, router_indices)``. Rather than hard-coding an
-attribute path per family, we locate those modules structurally and pick the
-integer-valued output whose last dimension is ``top_k``.
+all route through a *TopKRouter submodule whose forward returns
+(router_logits, router_scores, router_indices). Rather than hard-code an attribute
+path per family, find those modules structurally and pick the integer-valued output
+whose last dimension is top_k.
 """
 
 from __future__ import annotations
@@ -52,8 +52,8 @@ class RouterSpec:
 def find_routers(model: nn.Module) -> list[tuple[str, nn.Module]]:
     """Return (name, module) for each MoE router, in forward order.
 
-    Ordering is by module registration order, which for decoder stacks follows
-    `layers.0`, `layers.1`, ... — the order the tokens actually flow through.
+    Ordering is by module registration order, which for decoder stacks runs
+    layers.0, layers.1, ..., i.e. the order tokens actually flow through.
     """
     found = [
         (name, mod)
@@ -104,8 +104,6 @@ def _pick_indices(output, top_k: int) -> torch.Tensor:
 class RouterTap:
     """Forward hooks that capture per-layer top-k expert selections.
 
-    Usage::
-
         tap = RouterTap(model)
         with tap.capture():
             model(input_ids)
@@ -138,7 +136,7 @@ class RouterTap:
             indices = _pick_indices(output, self.spec.top_k)
             if self.verify:
                 self._verify(output, indices)
-            # Detach immediately and drop to uint8 on CPU: <=64 experts fits.
+            # Detach and drop to uint8 on CPU right away; <=64 experts fits.
             self._buffers[layer] = indices.detach().to(torch.uint8).cpu()
 
         return hook
@@ -146,8 +144,8 @@ class RouterTap:
     def _verify(self, output, indices: torch.Tensor) -> None:
         """Recompute top-k from the router logits and assert the hook agrees.
 
-        Only used in tests / hook validation; it reads logits, which the adversary
-        does not have, so it is off by default.
+        For tests and hook validation only. It reads logits, which the adversary does
+        not have, so it is off by default.
         """
         floats = [
             t
@@ -188,10 +186,10 @@ class RouterTap:
         self._handles = []
 
     def stack(self, batch_size: int, seq_len: int) -> torch.Tensor:
-        """Collected selections as uint8 ``[B, T, L, k]``.
+        """Collected selections as uint8 [B, T, L, k].
 
-        Routers see flattened ``(B*T, hidden)`` input in these implementations, so
-        the captured indices come back as ``(B*T, k)`` and are reshaped here.
+        These implementations feed routers a flattened (B*T, hidden) input, so the
+        captured indices come back as (B*T, k) and are reshaped here.
         """
         missing = [self.names[i] for i, b in enumerate(self._buffers) if b is None]
         if missing:
@@ -208,7 +206,7 @@ class RouterTap:
 
 
 def describe(model: nn.Module) -> str:
-    """Human-readable summary used by the discovery CLI."""
+    """Summary table for the discovery CLI."""
     lines = []
     for name, mod in find_routers(model):
         lines.append(

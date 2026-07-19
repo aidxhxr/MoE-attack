@@ -1,12 +1,12 @@
 """Stage 1: run a corpus through the victim MoE and record expert selections.
 
-Prefill only — the paper runs 32-token chunks through the model with no
+Prefill only. The paper runs 32-token chunks through the model with no
 autoregressive generation (§5), so every chunk is one independent forward pass and
 routing at position t depends only on positions <= t inside that chunk.
 
     python -m moe_invert.extract --config configs/gptoss20b.yaml
 
-Writes ``<extract.out_dir>/train`` and ``<extract.out_dir>/eval``.
+Writes <extract.out_dir>/train and <extract.out_dir>/eval.
 """
 
 from __future__ import annotations
@@ -69,7 +69,7 @@ def _writer(cfg, split: str, spec) -> ShardWriter:
     )
     out = Path(cfg.extract.out_dir) / split
     if (out / "meta.json").exists():
-        # Resume: keep the counts already on disk so shard numbering continues.
+        # Resuming: keep the on-disk counts so shard numbering continues.
         existing = TraceMeta.from_json(out / "meta.json")
         meta.num_chunks, meta.num_tokens = existing.num_chunks, existing.num_tokens
     return ShardWriter(out, meta, cfg.extract.chunks_per_shard)
@@ -88,7 +88,7 @@ def run(cfg) -> dict[str, int]:
     writers = {
         split: _writer(cfg, split, tap.spec) for split in (data_mod.TRAIN, data_mod.EVAL)
     }
-    # Resume support: chunks already extracted are re-tokenized but not re-run.
+    # Already-extracted chunks get re-tokenized but not re-run through the victim.
     skip = {split: w.resume_from() for split, w in writers.items()}
     seen = {split: 0 for split in writers}
     if any(skip.values()):
