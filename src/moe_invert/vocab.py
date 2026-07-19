@@ -1,11 +1,11 @@
 """Output-vocabulary handling for the decoders.
 
-The victim vocabulary is 201,088 tokens, so a decoder head alone is ~200M
-parameters at d_model=1024. That matches the paper and is what ``vocab_mode: full``
-does. ``vocab_mode: observed`` shrinks the head to the tokens actually present in
-the training traces, which makes smoke runs cheap; held-out tokens that were never
-seen in training then have no output slot and are scored as errors rather than
-being dropped, so the accuracy denominator stays honest.
+The victim vocabulary is 201,088 tokens, so the decoder head alone is ~200M params
+at d_model=1024. That is what the paper does, and what `vocab_mode: full` does here.
+`vocab_mode: observed` shrinks the head to the tokens present in the training
+traces, which makes smoke runs cheap. Held-out tokens that were never seen in
+training then have no output slot; they are scored as errors rather than dropped, so
+the accuracy denominator stays comparable.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ class VocabMap:
         return cls(forward=forward, inverse=inverse, victim_vocab=victim_vocab)
 
     def to_slots(self, tokens: torch.Tensor) -> torch.Tensor:
-        """Victim token ids -> output slots; unrepresentable tokens become IGNORE."""
+        """Victim token ids -> output slots. Unrepresentable tokens become IGNORE."""
         if self.size == self.victim_vocab:
             return tokens
         table = torch.as_tensor(self.forward, device=tokens.device)

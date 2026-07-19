@@ -1,9 +1,9 @@
 """Typed configuration for every stage of the pipeline.
 
 One YAML file describes a full experiment: which victim model to instrument, which
-corpus to run through it, where the traces land, and how the decoder is trained.
-Stages read the same file so that a trace directory and a decoder can never drift
-apart in layer count, expert count, or chunk length.
+corpus to run through it, where the traces land, how the decoder is trained. Every
+stage reads the same file, so a trace directory and a decoder cannot drift apart in
+layer count, expert count, or chunk length.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ class ConfigError(ValueError):
 
 @dataclass
 class ModelConfig:
-    """The victim MoE model whose router is observed."""
+    """The victim MoE model whose routers are observed."""
 
     # "hf" instruments a real checkpoint; "synthetic" uses the toy router in synth.py.
     source: str = "hf"
@@ -33,7 +33,7 @@ class ModelConfig:
     top_k: int = 4
     vocab_size: int = 201088
     dtype: str = "bfloat16"
-    device: str = "auto"  # auto -> cuda > mps > cpu
+    device: str = "auto"  # auto: cuda, else mps, else cpu
 
     def __post_init__(self) -> None:
         if self.source not in ("hf", "synthetic"):
@@ -62,8 +62,8 @@ class DataConfig:
     chunk_len: int = 32
     train_tokens: int = 100_000_000
     eval_tokens: int = 10_000_000
-    # Documents are consumed in order; the eval split starts after this many docs of
-    # training data, so the two splits never share a document.
+    # Documents are consumed in order. The eval split starts this many docs after the
+    # training budget is met, so the two splits never share a document.
     split_gap_docs: int = 1000
 
 
@@ -81,7 +81,7 @@ class DecoderConfig:
     kind: str = "seq"  # "mlp" | "seq"
     # --- MLP baseline ---
     mlp_hidden: int = 1024
-    mlp_layers: int = 3  # weight layers, i.e. 3 == paper's "3-layer MLP"
+    mlp_layers: int = 3  # weight layers, so 3 == the paper's "3-layer MLP"
     # --- sequence decoder ---
     d_layer: int = 32  # width of the per-layer expert-selection MLP
     d_model: int = 512
@@ -89,8 +89,8 @@ class DecoderConfig:
     n_heads: int = 8
     d_ff: int = 2048
     dropout: float = 0.0
-    # "full" keeps the victim vocabulary (comparable to the paper); "observed"
-    # remaps to tokens seen in training, which shrinks the output head for smoke runs.
+    # "full" keeps the victim vocabulary, as the paper does. "observed" remaps to
+    # tokens seen in training, shrinking the output head for smoke runs.
     vocab_mode: str = "full"
 
     def __post_init__(self) -> None:
@@ -121,7 +121,7 @@ class TrainConfig:
     num_workers: int = 2
     # Cap on training chunks, used for the Fig. 2 data-scaling sweep.
     max_train_tokens: int | None = None
-    # Corruption applied to *training* traces (0.0 = clean, as in the paper).
+    # Corruption applied to training traces (0.0 = clean, as in the paper).
     train_noise: float = 0.0
 
 
@@ -201,7 +201,7 @@ def to_dict(cfg: Config) -> dict[str, Any]:
 
 
 def add_config_arg(parser) -> None:
-    """Shared CLI surface: `--config path.yaml --set a.b=c`."""
+    """Shared CLI surface: --config path.yaml --set a.b=c"""
     parser.add_argument("--config", required=True, help="path to a YAML experiment config")
     parser.add_argument(
         "--set",

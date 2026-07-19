@@ -3,9 +3,9 @@
 The paper trains the sequence decoder "on contiguous token sequences (not shuffled
 tokens), preserving the natural order in which tokens (and therefore selected
 experts) appear" (§3), and evaluates on a held-out OpenWebText split "disjoint from
-training" (§5). Both properties are structural here: documents are consumed in
-stream order, packed end to end, and cut into fixed-length chunks; the eval split
-begins only after the training budget is met plus a gap of whole documents.
+training" (§5). Both hold structurally here: documents are consumed in stream order,
+packed end to end and cut into fixed-length chunks, and the eval split begins only
+after the training budget is met plus a gap of whole documents.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ EVAL = "eval"
 
 
 def load_tokenizer(cfg):
-    """Tokenizer of the victim model (assumed known to the adversary, §3)."""
+    """Tokenizer of the victim model, which the adversary is assumed to know (§3)."""
     from transformers import AutoTokenizer
 
     return AutoTokenizer.from_pretrained(cfg.model.tokenizer)
@@ -64,8 +64,8 @@ def _iter_local(path: Path, text_field: str) -> Iterator[str]:
                         yield text
     else:
         # Blank-line-separated paragraphs are documents. Treating the whole file as
-        # one document would make `split_gap_docs` unsatisfiable and silently starve
-        # the eval split.
+        # one document would make split_gap_docs unsatisfiable and starve the eval
+        # split without saying so.
         for block in path.read_text(errors="replace").split("\n\n"):
             block = block.strip()
             if block:
@@ -75,17 +75,17 @@ def _iter_local(path: Path, text_field: str) -> Iterator[str]:
 def _encode(tokenizer, text: str) -> list[int]:
     ids = tokenizer(text, add_special_tokens=False)["input_ids"]
     eos = getattr(tokenizer, "eos_token_id", None)
-    # A document separator keeps chunk boundaries from silently welding two
-    # unrelated documents into one 32-token "sentence".
+    # Without a separator, a chunk boundary can weld two unrelated documents into
+    # one 32-token "sentence".
     return ids + [eos] if eos is not None else ids
 
 
 def iter_split_chunks(cfg, tokenizer) -> Iterator[tuple[str, np.ndarray]]:
-    """Single pass over the corpus yielding ``(split, chunk[uint32])``.
+    """Single pass over the corpus yielding (split, chunk[uint32]).
 
-    Emitting both splits from one pass is what makes them provably disjoint: the
-    train budget is filled first, ``data.split_gap_docs`` whole documents are then
-    discarded, and everything after that belongs to eval.
+    Emitting both splits from one pass is what makes them disjoint: fill the train
+    budget, discard data.split_gap_docs whole documents, then everything after that
+    belongs to eval.
     """
     data = cfg.data
     chunk_len = data.chunk_len
@@ -122,7 +122,7 @@ def iter_split_chunks(cfg, tokenizer) -> Iterator[tuple[str, np.ndarray]]:
 
 
 def iter_batches(cfg, tokenizer, batch_chunks: int) -> Iterator[tuple[str, np.ndarray]]:
-    """Group chunks into ``[B, T]`` uint32 batches, never mixing splits."""
+    """Group chunks into [B, T] uint32 batches, never mixing splits."""
     pending: dict[str, list[np.ndarray]] = {TRAIN: [], EVAL: []}
     for split, chunk in iter_split_chunks(cfg, tokenizer):
         bucket = pending[split]
