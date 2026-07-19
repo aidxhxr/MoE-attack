@@ -1,0 +1,61 @@
+# Hook-validation run against a small *real* MoE before committing GPU-hours to
+# gpt-oss-20b. `extract.verify_hooks: true` recomputes top-k from the router logits
+# and asserts it matches what the hook captured.
+#
+# OLMoE-1B-7B: 16 layers, 64 experts, top-8. Any transformers MoE with a
+# `*TopKRouter` submodule works; adjust the routing numbers to match.
+name: tiny_moe
+seed: 0
+
+model:
+  source: hf
+  model_id: allenai/OLMoE-1B-7B-0924
+  num_layers: 16
+  num_experts: 64
+  top_k: 8
+  vocab_size: 50304
+  dtype: float32
+  device: auto
+
+data:
+  dataset: Skylion007/openwebtext
+  split: train
+  streaming: true
+  chunk_len: 32
+  train_tokens: 2000000
+  eval_tokens: 200000
+  split_gap_docs: 50
+
+extract:
+  out_dir: data/tiny_moe
+  batch_chunks: 32
+  chunks_per_shard: 16384
+  verify_hooks: true
+
+decoder:
+  kind: seq
+  d_layer: 32
+  d_model: 256
+  n_blocks: 4
+  n_heads: 4
+  d_ff: 1024
+  vocab_mode: observed
+
+train:
+  train_dir: data/tiny_moe/train
+  eval_dir: data/tiny_moe/eval
+  out_dir: runs/tiny_moe
+  batch_size: 128
+  steps: 5000
+  lr: 0.0005
+  warmup_steps: 200
+  eval_every: 500
+  eval_batches: 50
+  ckpt_every: 1000
+  num_workers: 2
+
+eval:
+  topk: [1, 5, 10]
+  freq_slice_tokens: 200000
+  info_tokens: 1000000
+  mi_tokens: 200000

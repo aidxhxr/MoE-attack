@@ -1,0 +1,66 @@
+# Paper-scale run: gpt-oss-20b (24 layers, 32 experts, top-4, vocab 201,088),
+# 100M OpenWebText training tokens and a disjoint 10M-token held-out split (§5).
+# Needs a CUDA box; extraction alone writes ~9.6 GB of traces per 100M tokens.
+name: gptoss20b
+seed: 0
+
+model:
+  source: hf
+  model_id: openai/gpt-oss-20b
+  num_layers: 24
+  num_experts: 32
+  top_k: 4
+  vocab_size: 201088
+  dtype: bfloat16
+  device: auto
+
+data:
+  dataset: Skylion007/openwebtext
+  split: train
+  text_field: text
+  streaming: true
+  chunk_len: 32
+  train_tokens: 100000000
+  eval_tokens: 10000000
+  split_gap_docs: 1000
+
+extract:
+  out_dir: data/gptoss20b
+  batch_chunks: 128
+  chunks_per_shard: 131072
+  verify_hooks: false
+
+decoder:
+  kind: seq
+  mlp_hidden: 1024
+  mlp_layers: 3
+  d_layer: 32
+  d_model: 512
+  n_blocks: 8
+  n_heads: 8
+  d_ff: 2048
+  dropout: 0.0
+  vocab_mode: full
+
+train:
+  train_dir: data/gptoss20b/train
+  eval_dir: data/gptoss20b/eval
+  out_dir: runs/gptoss20b
+  batch_size: 256
+  steps: 60000
+  lr: 0.0003
+  warmup_steps: 1000
+  weight_decay: 0.01
+  grad_clip: 1.0
+  eval_every: 2000
+  eval_batches: 100
+  ckpt_every: 5000
+  amp: true
+  num_workers: 4
+
+eval:
+  topk: [1, 5, 10]
+  freq_slice_tokens: 2000000
+  freq_bins: 18
+  info_tokens: 10000000
+  mi_tokens: 1000000

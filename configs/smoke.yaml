@@ -1,0 +1,63 @@
+# CPU smoke test: synthetic victim router, tiny corpus, tiny decoders.
+# Exercises extraction -> training -> evaluation -> figures end to end in minutes.
+# The numbers it produces are meaningless; the point is that the wiring works.
+name: smoke
+seed: 0
+
+model:
+  source: synthetic
+  model_id: synthetic
+  num_layers: 8
+  num_experts: 16
+  top_k: 4
+  vocab_size: 4096
+  dtype: float32
+  device: cpu
+
+data:
+  # Any local .txt/.jsonl works; see tests/ for the generated corpus.
+  local_path: data/smoke_corpus.txt
+  chunk_len: 32
+  train_tokens: 200000
+  eval_tokens: 40000
+  split_gap_docs: 2
+
+extract:
+  out_dir: data/smoke
+  batch_chunks: 64
+  chunks_per_shard: 4096
+  verify_hooks: true
+
+decoder:
+  kind: seq
+  mlp_hidden: 256
+  mlp_layers: 3
+  d_layer: 16
+  d_model: 128
+  n_blocks: 2
+  n_heads: 4
+  d_ff: 256
+  dropout: 0.0
+  vocab_mode: observed
+
+train:
+  train_dir: data/smoke/train
+  eval_dir: data/smoke/eval
+  out_dir: runs/smoke
+  batch_size: 64
+  steps: 400
+  lr: 0.001
+  warmup_steps: 20
+  eval_every: 200
+  eval_batches: 10
+  ckpt_every: 200
+  amp: false
+  num_workers: 0
+
+eval:
+  topk: [1, 5, 10]
+  noise_rates: [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
+  freq_slice_tokens: 40000
+  freq_bins: 10
+  info_tokens: 100000
+  mi_tokens: 50000
