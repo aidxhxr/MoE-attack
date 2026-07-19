@@ -1,6 +1,6 @@
-# CPU smoke test: synthetic victim router, tiny corpus, tiny decoders.
-# Exercises extraction -> training -> evaluation -> figures end to end in minutes.
-# The numbers it produces are meaningless; the point is that the wiring works.
+# CPU smoke test: synthetic victim router, tiny corpus, tiny decoders. Runs
+# extraction -> training -> evaluation -> figures end to end in a few minutes.
+# The numbers it produces are meaningless. It tests the wiring.
 name: smoke
 seed: 0
 
@@ -15,7 +15,7 @@ model:
   device: cpu
 
 data:
-  # Any local .txt/.jsonl works; see tests/ for the generated corpus.
+  # Any local .txt/.jsonl works. See tests/ for the generated corpus.
   local_path: data/smoke_corpus.txt
   chunk_len: 32
   train_tokens: 200000

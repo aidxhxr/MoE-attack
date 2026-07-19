@@ -1,9 +1,9 @@
-# Hook-validation run against a small *real* MoE before committing GPU-hours to
-# gpt-oss-20b. `extract.verify_hooks: true` recomputes top-k from the router logits
-# and asserts it matches what the hook captured.
+# Hook validation against a small real MoE, before committing GPU-hours to
+# gpt-oss-20b. With extract.verify_hooks: true the extractor recomputes top-k from
+# the router logits and asserts it matches what the hook captured.
 #
 # OLMoE-1B-7B: 16 layers, 64 experts, top-8. Any transformers MoE with a
-# `*TopKRouter` submodule works; adjust the routing numbers to match.
+# *TopKRouter submodule works; adjust the routing numbers to match.
 name: tiny_moe
 seed: 0
 

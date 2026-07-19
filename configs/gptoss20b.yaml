@@ -1,6 +1,6 @@
 # Paper-scale run: gpt-oss-20b (24 layers, 32 experts, top-4, vocab 201,088),
 # 100M OpenWebText training tokens and a disjoint 10M-token held-out split (§5).
-# Needs a CUDA box; extraction alone writes ~9.6 GB of traces per 100M tokens.
+# Needs a CUDA box. Extraction alone writes ~9.6 GB of traces per 100M tokens.
 name: gptoss20b
 seed: 0
 
