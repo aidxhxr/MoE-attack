@@ -9,10 +9,10 @@ __all__ = ["MLPDecoder", "SequenceDecoder", "build_decoder"]
 
 
 def build_decoder(cfg, dataset, out_vocab: int):
-    """Instantiate the decoder named by ``cfg.decoder.kind``.
+    """Instantiate the decoder named by cfg.decoder.kind.
 
-    Shapes come from the trace set rather than the config so that a decoder can
-    never be built against a layer/expert count the traces do not have.
+    Shapes come from the trace set, not the config, so a decoder cannot be built
+    against a layer/expert count the traces do not have.
     """
     dec = cfg.decoder
     if dec.kind == "mlp":

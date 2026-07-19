@@ -1,7 +1,6 @@
 """The sequence decoder (paper §5, "Sequence decoder").
 
-Quoting the paper's description of the architecture, which this file follows step
-for step:
+The paper's description of the architecture, which this file follows step for step:
 
     "Our implementation first converts the per-layer top-k expert selections into
     32-dimensional binary vectors with exactly 4 ones (to represent gpt-oss-20b with
@@ -11,7 +10,7 @@ for step:
     stack of non-causal self-attention blocks and predict token logits with a linear
     head, training with cross-entropy on the observed positions."
 
-Non-causal is the point: the whole trace is observed at once, so position t may
+Non-causal is the point. The whole trace is observed at once, so position t may
 attend to selections made at positions after it.
 """
 
@@ -47,7 +46,7 @@ class Block(nn.Module):
 
 
 class SequenceDecoder(nn.Module):
-    """``[B, T, L, k]`` expert indices -> ``[B, T, V]`` token logits, jointly over T."""
+    """[B, T, L, k] expert indices -> [B, T, V] token logits, jointly over T."""
 
     def __init__(
         self,
@@ -67,9 +66,9 @@ class SequenceDecoder(nn.Module):
         self.num_layers = num_layers
         self.chunk_len = chunk_len
 
-        # Step 2: a *small per-layer* MLP — each observed MoE layer gets its own
-        # weights, since expert index j at layer 3 means nothing like expert j at
-        # layer 17. Implemented as batched einsum over the layer axis.
+        # Step 2: a small per-layer MLP. Each observed MoE layer gets its own weights,
+        # since expert j at layer 3 means nothing like expert j at layer 17. Batched
+        # einsum over the layer axis.
         self.layer_w1 = nn.Parameter(torch.empty(num_layers, num_experts, d_layer))
         self.layer_b1 = nn.Parameter(torch.zeros(num_layers, d_layer))
         self.layer_w2 = nn.Parameter(torch.empty(num_layers, d_layer, d_layer))
@@ -93,7 +92,7 @@ class SequenceDecoder(nn.Module):
         self.head = nn.Linear(d_model, vocab_size)
 
     def encode_trace(self, indices: torch.Tensor) -> torch.Tensor:
-        """Steps 1-3: indices ``[B, T, L, k]`` -> token-level stream ``[B, T, d_model]``."""
+        """Steps 1-3: indices [B, T, L, k] -> token-level stream [B, T, d_model]."""
         binary = binary_from_indices(indices, self.num_experts)  # [B, T, L, n]
         h = torch.einsum("btln,lnd->btld", binary, self.layer_w1) + self.layer_b1
         h = self.act(h)
