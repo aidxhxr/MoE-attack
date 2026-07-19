@@ -25,7 +25,7 @@ def test_binary_encoding_has_exactly_k_ones():
 
 
 def test_binary_encoding_is_order_invariant():
-    """The trace is an *unordered* set (eq. 3); index order must not reach the decoder."""
+    """The trace is an unordered set (eq. 3); index order must not reach the decoder."""
     a = torch.tensor([[[3, 1, 7, 2]]])
     b = torch.tensor([[[7, 2, 3, 1]]])
     assert torch.equal(binary_from_indices(a, 16), binary_from_indices(b, 16))
@@ -57,8 +57,8 @@ def test_corrupt_matches_requested_rate():
     indices = rng.integers(0, num_experts, size=(20000, 4), dtype=np.int64).astype(np.uint8)
     noisy = corrupt(indices, 0.3, np.random.default_rng(1), num_experts)
     changed = (noisy != indices).mean()
-    # A replacement can coincidentally equal the original, so the observed change
-    # rate is rate * (1 - 1/n).
+    # A replacement can land on the original, so the observed change rate is
+    # rate * (1 - 1/n).
     expected = 0.3 * (1 - 1 / num_experts)
     assert abs(changed - expected) < 0.01
 
@@ -130,6 +130,6 @@ def test_dataset_noise_is_deterministic(tmp_path):
 
 
 def test_max_chunks_caps_training_set(tmp_path):
-    """This is the knob behind the Fig. 2 data-scaling sweep."""
+    """The knob behind the Fig. 2 data-scaling sweep."""
     _write_traces(tmp_path, chunks=10)
     assert len(TraceDataset(tmp_path, max_chunks=6)) == 6

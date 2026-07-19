@@ -1,4 +1,4 @@
-"""End-to-end: extract -> train -> evaluate -> analyze -> plot, on the synthetic victim."""
+"""End to end on the synthetic victim: extract -> train -> evaluate -> analyze -> plot."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from moe_invert.routers import RouterTap, find_routers
 from moe_invert.traces import TraceDataset, read_meta
 
 
-# --- router instrumentation ------------------------------------------------------------
+# --- router instrumentation ---
 
 
 def test_router_tap_discovers_and_captures():
@@ -35,7 +35,7 @@ def test_router_tap_discovers_and_captures():
 
 
 def test_traces_are_deterministic_and_context_dependent():
-    """Paper §6: routing is deterministic given the prefix, and prefix-dependent."""
+    """Paper §6: routing is deterministic given the prefix, and depends on it."""
     model = synth.SyntheticMoE(vocab_size=64, num_layers=3, num_experts=16, top_k=4, seed=0)
     tap = RouterTap(model)
     ids = torch.randint(0, 64, (1, 6))
@@ -59,14 +59,14 @@ def test_spec_check_rejects_mismatched_config(smoke_cfg):
         tap.spec.check(smoke_cfg.model)
 
 
-# --- chunking --------------------------------------------------------------------------
+# --- chunking ---
 
 
 def test_splits_are_disjoint_and_contiguous(smoke_cfg):
     tokenizer = synth.SyntheticTokenizer(smoke_cfg.model.vocab_size)
     chunks = list(iter_split_chunks(smoke_cfg, tokenizer))
     splits = [split for split, _ in chunks]
-    # Train chunks all come before eval chunks: order is preserved, never shuffled.
+    # Train chunks all come before eval chunks; order is preserved, never shuffled.
     assert splits == sorted(splits, key=lambda s: 0 if s == TRAIN else 1)
     assert set(splits) == {TRAIN, EVAL}
     for _, chunk in chunks:
@@ -74,7 +74,7 @@ def test_splits_are_disjoint_and_contiguous(smoke_cfg):
         assert chunk.dtype == np.uint32
 
 
-# --- extraction ------------------------------------------------------------------------
+# --- extraction ---
 
 
 @pytest.fixture(scope="module")
@@ -106,7 +106,7 @@ def test_extraction_writes_consistent_traces(extracted):
 
 
 def test_extraction_reproduces_the_victim_routing(extracted):
-    """Re-running the victim on stored tokens must give back the stored trace."""
+    """Re-running the victim on stored tokens gives back the stored trace."""
     cfg = extracted
     dataset = TraceDataset(cfg.train.train_dir)
     model = synth.build(cfg)
@@ -124,7 +124,7 @@ def test_extraction_resumes_without_duplicating(extracted):
     assert read_meta(Path(cfg.extract.out_dir) / TRAIN).num_chunks == before
 
 
-# --- training and evaluation -----------------------------------------------------------
+# --- training and evaluation ---
 
 
 @pytest.mark.parametrize("kind", ["mlp", "seq"])
@@ -147,7 +147,7 @@ def test_training_runs_and_checkpoints(extracted, kind):
 
 
 def test_noise_sweep_degrades_monotonically_at_the_extremes(extracted):
-    """Fig. 6's qualitative claim: noise reduces but need not eliminate recovery."""
+    """Fig. 6's qualitative claim: noise reduces recovery without eliminating it."""
     cfg = extracted
     cfg.decoder.kind = "seq"
     train.run(cfg)
@@ -168,7 +168,7 @@ def test_frequency_sweep_buckets_by_training_count(extracted):
     assert [r["log10_count"] for r in rows] == sorted(r["log10_count"] for r in rows)
 
 
-# --- analysis and figures --------------------------------------------------------------
+# --- analysis and figures ---
 
 
 def test_info_analysis_respects_the_entropy_bound(extracted):

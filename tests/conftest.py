@@ -14,8 +14,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def write_corpus(path: Path, docs: int = 400, words: int = 120, seed: int = 0) -> Path:
     """A small synthetic corpus with a Zipf-ish word distribution.
 
-    Zipf matters: it is what gives the frequency analysis (Fig. 5) a spread of
-    common and rare tokens rather than a uniform blur.
+    Zipf is what gives the frequency analysis (Fig. 5) a spread of common and rare
+    tokens rather than a uniform blur.
     """
     rng = random.Random(seed)
     vocabulary = ["".join(rng.choices(string.ascii_lowercase, k=rng.randint(2, 7))) for _ in range(500)]
@@ -31,7 +31,7 @@ def write_corpus(path: Path, docs: int = 400, words: int = 120, seed: int = 0) -
 
 @pytest.fixture
 def smoke_cfg(tmp_path: Path):
-    """The shipped smoke config, redirected into a temp dir."""
+    """The shipped smoke config, pointed at a temp dir."""
     cfg = config_mod.load(REPO_ROOT / "configs" / "smoke.yaml")
     corpus = write_corpus(tmp_path / "corpus.txt")
     cfg.data.local_path = str(corpus)

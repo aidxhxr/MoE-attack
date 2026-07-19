@@ -49,8 +49,8 @@ def test_mutual_information_of_independent_streams_is_near_zero():
     rng = np.random.default_rng(1)
     a = rng.integers(0, 4, size=200000)
     b = rng.integers(0, 4, size=200000)
-    # Plug-in MI is biased upward for independent variables; the bias shrinks as
-    # samples grow, so we only assert it is small.
+    # Plug-in MI is biased upward for independent variables. The bias shrinks with
+    # sample size, so only assert that it is small.
     assert 0.0 <= mutual_information(a, b) < 0.01
 
 

@@ -29,7 +29,7 @@ def test_mlp_output_shape_and_depth():
 
 
 def test_mlp_is_position_independent():
-    """The baseline sees no context: shuffling positions permutes the outputs."""
+    """The baseline sees no context, so shuffling positions permutes the outputs."""
     model = MLPDecoder(num_layers=3, num_experts=16, vocab_size=64, hidden=32).eval()
     idx = _indices(batch=1, seq=4)
     with torch.no_grad():
@@ -87,7 +87,7 @@ def test_sequence_decoder_rejects_overlong_sequences():
 
 
 def test_sequence_decoder_can_overfit_a_tiny_set():
-    """End-to-end sanity: traces -> tokens is actually learnable through this stack."""
+    """Sanity check that traces -> tokens is learnable through this stack at all."""
     torch.manual_seed(0)
     idx = _indices(batch=4, seq=6, layers=2, experts=16, seed=1)
     targets = torch.randint(0, 32, (4, 6))
