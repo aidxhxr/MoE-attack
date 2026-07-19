@@ -6,8 +6,8 @@ log-likelihood over training pairs (x_1:T, I)."
 
     python -m moe_invert.train --config configs/gptoss20b.yaml --set decoder.kind=seq
 
-``train.max_train_tokens`` caps the training set, which is how the Figure 2
-data-scaling sweep (1M / 10M / 100M tokens) is produced.
+train.max_train_tokens caps the training set. That is how the Figure 2 data-scaling
+sweep (1M / 10M / 100M tokens) is produced.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from .vocab import IGNORE
 
 
 def lr_at(step: int, cfg) -> float:
-    """Linear warmup then cosine decay to ``min_lr_frac * lr``."""
+    """Linear warmup, then cosine decay to min_lr_frac * lr."""
     train = cfg.train
     if step < train.warmup_steps:
         return train.lr * (step + 1) / max(train.warmup_steps, 1)

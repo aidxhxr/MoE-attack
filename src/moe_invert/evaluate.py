@@ -1,8 +1,8 @@
 """Stage 4b: exact-token reconstruction accuracy and the paper's eval sweeps.
 
-The headline metric throughout the paper is *exact token* top-1/top-5/top-10
-accuracy on a held-out OpenWebText split (§5). This module computes that, plus the
-three sweeps behind Figures 5, 6 and (with train.py) 2.
+The headline metric throughout the paper is exact-token top-1/top-5/top-10 accuracy
+on a held-out OpenWebText split (§5). This module computes that, plus the sweeps
+behind Figures 5 and 6 (and, with train.py, Figure 2).
 
     python -m moe_invert.evaluate --config configs/smoke.yaml \
         --checkpoint runs/smoke-seq/best.pt --sweeps accuracy noise frequency
@@ -25,17 +25,14 @@ from .traces import TraceDataset, token_counts
 from .vocab import IGNORE, VocabMap
 
 
-# --------------------------------------------------------------------------------------
-# core accuracy
-# --------------------------------------------------------------------------------------
-
+# --- core accuracy ---
 
 def topk_hits(logits: torch.Tensor, targets: torch.Tensor, ks: tuple[int, ...]) -> dict[int, int]:
     """Hits per k over a flat batch of positions.
 
-    Positions whose target has no output slot (``IGNORE``, only possible under
-    ``vocab_mode: observed``) are counted as misses, never dropped — otherwise the
-    reported accuracy would quietly exclude the hardest tokens.
+    Positions whose target has no output slot (IGNORE, only possible under
+    vocab_mode: observed) count as misses and are never dropped. Dropping them would
+    exclude the hardest tokens from the reported accuracy.
     """
     max_k = min(max(ks), logits.shape[-1])
     top = logits.topk(max_k, dim=-1).indices  # [N, max_k]
@@ -107,16 +104,13 @@ def make_loader(dataset: TraceDataset, batch_size: int, num_workers: int = 0, sh
     )
 
 
-# --------------------------------------------------------------------------------------
-# sweeps
-# --------------------------------------------------------------------------------------
-
+# --- sweeps ---
 
 def noise_sweep(cfg, model, vocab, device, rates=None) -> list[dict]:
     """Figure 6: accuracy vs. the fraction of expert selections corrupted.
 
-    Corruption is applied at evaluation time only — it models measurement error or
-    a mitigation acting on the observed trace, not a change to the victim model.
+    Corruption is applied at evaluation time only. It models measurement error, or a
+    mitigation acting on the observed trace, not a change to the victim model.
     """
     rates = tuple(cfg.eval.noise_rates if rates is None else rates)
     max_chunks = _chunk_cap(cfg.eval.max_eval_tokens, cfg.data.chunk_len)
@@ -136,7 +130,7 @@ def noise_sweep(cfg, model, vocab, device, rates=None) -> list[dict]:
 def frequency_sweep(cfg, model, vocab, device) -> list[dict]:
     """Figure 5: accuracy bucketed by how often a token occurred in training.
 
-    Rare tokens are the interesting case: they are where reconstruction fails, and
+    Rare tokens are the interesting case. They are where reconstruction fails, and
     where high-entropy secrets (passwords, API keys) live.
     """
     train_ds = TraceDataset(cfg.train.train_dir)
@@ -147,7 +141,7 @@ def frequency_sweep(cfg, model, vocab, device) -> list[dict]:
     loader = make_loader(eval_ds, cfg.train.batch_size, cfg.train.num_workers)
     ks = tuple(cfg.eval.topk)
 
-    # Bucket edges are uniform in log10(count), matching the paper's x axis.
+    # Bucket edges uniform in log10(count), matching the paper's x axis.
     edges = np.linspace(0.0, max(np.log10(max(counts.max(), 10)), 1.0), cfg.eval.freq_bins + 1)
     hits = np.zeros((cfg.eval.freq_bins, len(ks)), dtype=np.int64)
     totals = np.zeros(cfg.eval.freq_bins, dtype=np.int64)
@@ -193,10 +187,7 @@ def _fmt(metrics: dict, ks) -> str:
     return "  ".join(f"top{k}={100 * metrics[f'top{k}']:.1f}%" for k in ks)
 
 
-# --------------------------------------------------------------------------------------
-# checkpoints & CLI
-# --------------------------------------------------------------------------------------
-
+# --- checkpoints & CLI ---
 
 def load_checkpoint(cfg, path: str | Path, device: torch.device):
     """Rebuild a decoder from a training checkpoint."""
