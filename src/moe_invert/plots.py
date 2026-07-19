@@ -25,13 +25,12 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 TOPK_LABELS = [("top1", "Top-1"), ("top5", "Top-5"), ("top10", "Top-10")]
-# One hue per top-k series, consistent across every figure so the reader learns
-# the legend once.
+# One hue per top-k series, held fixed across all six figures.
 SERIES_COLORS = {"top1": "#3b5bdb", "top5": "#d6336c", "top10": "#8c6d31"}
 
 
 def _pct(value: float) -> float:
-    """Metrics are stored as fractions; the paper's axes are percentages."""
+    """Metrics are stored as fractions, the paper's axes are percentages."""
     return 100.0 * value if value <= 1.0 else value
 
 
@@ -116,7 +115,7 @@ def fig4_mi_heatmap(info: dict, out_dir: Path) -> Path:
     """Figure 4: estimated mutual information between layers' expert selections."""
     matrix = np.asarray(info["mi_matrix"], dtype=float)
     layers = matrix.shape[0]
-    # The paper shows the lower triangle only; the matrix is symmetric.
+    # The matrix is symmetric; the paper shows the lower triangle only.
     masked = np.ma.masked_where(np.triu(np.ones_like(matrix), k=1).astype(bool), matrix)
     fig, ax = plt.subplots(figsize=(5.5, 4.5))
     image = ax.imshow(masked, origin="lower", cmap="viridis", extent=(0.5, layers + 0.5, 0.5, layers + 0.5))

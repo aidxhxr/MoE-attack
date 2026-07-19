@@ -2,7 +2,7 @@
 
     python -m moe_invert.reproduce --config configs/gptoss20b.yaml
 
-Assumes traces already exist (run ``moe_invert.extract`` first). Stages:
+Assumes traces already exist; run moe_invert.extract first. Stages:
 
 1. MLP baseline                       -> mlp.json      (Fig. 1, left)
 2. Sequence decoder at 1M/10M/100M    -> scaling.json  (Fig. 1 right, Fig. 2)
@@ -10,7 +10,7 @@ Assumes traces already exist (run ``moe_invert.extract`` first). Stages:
 4. Layerwise entropy / MI             -> info.json     (Figs. 3, 4)
 5. Figures
 
-Each stage is skippable so a partial rerun does not redo expensive training.
+Stages are individually skippable, so a partial rerun need not redo training.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ DEFAULT_SIZES = (1_000_000, 10_000_000, 100_000_000)
 
 
 def _variant(cfg, *, kind: str, out_dir: Path, max_train_tokens: int | None):
-    """A copy of the config for one training run, leaving the original untouched."""
+    """A copy of the config for one training run; the original is left alone."""
     decoder = dataclasses.replace(cfg.decoder, kind=kind)
     trainer = dataclasses.replace(
         cfg.train, out_dir=str(out_dir), max_train_tokens=max_train_tokens

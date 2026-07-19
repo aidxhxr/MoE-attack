@@ -1,15 +1,14 @@
 """Stage 5: layerwise information analysis (paper §6-7).
 
-Two plug-in estimators over the *unordered expert set* at each layer:
+Two plug-in estimators over the unordered expert set at each layer:
 
     H_hat(I_l)      = -sum_S p_hat_l(S) log2 p_hat_l(S)                        (eq. 7)
     I_hat(I_i; I_j) = sum_{a,b} p_hat_ij(a,b) log2 [p_hat_ij(a,b) / (p_i(a) p_j(b))]  (eq. 8)
 
-Unobserved outcomes are treated as probability 0, exactly as in the paper. Both are
-biased downward at small sample sizes; the paper relies on the sample being large
-(10M tokens) for the bias to be negligible, and :func:`entropy_from_counts` reports
-a Miller-Madow correction alongside the plug-in value so that assumption is visible
-rather than assumed.
+Unobserved outcomes are treated as probability 0, as in the paper. Both estimators
+are biased downward at small sample sizes; the paper relies on a large sample (10M
+tokens) to make that negligible. entropy_from_counts reports a Miller-Madow
+correction next to the plug-in value so the size of the bias is visible.
 
     python -m moe_invert.infotheory --config configs/gptoss20b.yaml
 """
@@ -66,15 +65,14 @@ def mutual_information(codes_i: np.ndarray, codes_j: np.ndarray) -> float:
 class KeyCounter:
     """Accumulates per-layer expert-set statistics.
 
-    Entropy is streamed: the support of a single layer is at most C(n, k) = 35,960
-    sets for gpt-oss-20b, so exact counts fit comfortably in a dict no matter how
-    many tokens go by.
+    Entropy is streamed. A single layer's support is at most C(n, k) = 35,960 sets
+    for gpt-oss-20b, so exact counts fit in a dict however many tokens go by.
 
-    Mutual information is not streamable the same way — the joint support of two
+    Mutual information is not streamable the same way: the joint support of two
     layers is bounded only by the sample size, and there are L(L-1)/2 = 276 pairs.
-    So MI is estimated from a bounded prefix of the stream (``mi_tokens``), held as
-    dense int32 codes: 1M tokens x 24 layers is ~96 MB. The paper uses these
-    estimates "primarily for qualitative comparison" (§7), which is what a
+    MI is therefore estimated from a bounded prefix of the stream (mi_tokens), held
+    as dense codes at ~96 MB for 1M tokens x 24 layers. The paper uses these
+    estimates "primarily for qualitative comparison" (§7), which is about what a
     subsample supports.
     """
 
@@ -87,7 +85,7 @@ class KeyCounter:
         self.samples = 0
 
     def update(self, keys: np.ndarray) -> None:
-        """``keys``: ``[tokens, L]`` uint64 expert-set bitmasks."""
+        """keys: [tokens, L] uint64 expert-set bitmasks."""
         assert keys.ndim == 2 and keys.shape[1] == self.num_layers
         self.samples += keys.shape[0]
         for layer in range(self.num_layers):
@@ -105,7 +103,7 @@ class KeyCounter:
         return [entropy_from_counts(np.fromiter(t.values(), dtype=np.int64)) for t in self.single]
 
     def mi_matrix(self) -> np.ndarray:
-        """Symmetric ``[L, L]``; the diagonal is H(I_l), since I(X; X) = H(X)."""
+        """Symmetric [L, L]. The diagonal is H(I_l), since I(X; X) = H(X)."""
         matrix = np.zeros((self.num_layers, self.num_layers))
         entropies = self.entropies()
         for layer in range(self.num_layers):
@@ -114,8 +112,8 @@ class KeyCounter:
             return matrix
         keys = np.concatenate(self._mi_blocks, axis=0)
         for i in range(self.num_layers):
-            # Recompute the diagonal on the same subsample as the off-diagonal, so
-            # a row is internally comparable (I(X;Y) <= H(X) holds cell by cell).
+            # Recompute the diagonal on the same subsample as the off-diagonal so a
+            # row is internally comparable: I(X;Y) <= H(X) then holds cell by cell.
             matrix[i, i] = mutual_information(keys[:, i], keys[:, i])
             for j in range(i + 1, self.num_layers):
                 value = mutual_information(keys[:, i], keys[:, j])
@@ -138,7 +136,7 @@ def analyze(cfg, trace_dir: str | None = None, pairs: bool = True) -> dict:
     entropies = counter.entropies()
     per_layer = [e["entropy"] for e in entropies]
     n, k, layers = dataset.num_experts, dataset.top_k, dataset.meta.num_layers
-    # Eq. 5: the (extremely loose) subadditivity bound, ~363 bits for gpt-oss-20b.
+    # Eq. 5: the subadditivity bound, very loose, ~363 bits for gpt-oss-20b.
     bound = layers * log2(comb(n, k))
     result = {
         "tokens": counter.samples,
