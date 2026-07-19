@@ -1,19 +1,18 @@
 """On-disk format, dataset, and encodings for expert-selection traces.
 
-A trace (paper §5, eqs. 1-3) is ``I = (I_{l,t})`` where ``I_{l,t}`` is the *unordered*
-set of the k experts selected for token ``x_t`` at layer ``l``. On disk we keep the
-raw index tensor; every consumer that cares about set semantics goes through
-:func:`binary_from_indices` (multi-hot, order-invariant) or :func:`set_key`
-(bitmask, order-invariant), so index order never leaks into a decoder.
+A trace (paper §5, eqs. 1-3) is I = (I_{l,t}), where I_{l,t} is the unordered set of
+the k experts selected for token x_t at layer l. Disk holds the raw index tensor;
+consumers that care about set semantics go through binary_from_indices (multi-hot)
+or set_key (bitmask), both order-invariant.
 
-Layout of a trace directory::
+Trace directory layout:
 
     meta.json                 model/routing config + token counts
     traces_0000.npy           uint8  [chunks, T, L, k]   expert indices
     tokens_0000.npy           uint32 [chunks, T]         ground-truth tokens
     traces_0001.npy ...
 
-At the paper's scale (100M tokens, L=24, k=4) that is 96 bytes/token, ~9.6 GB.
+At paper scale (100M tokens, L=24, k=4) that is 96 bytes/token, ~9.6 GB.
 """
 
 from __future__ import annotations
@@ -29,10 +28,7 @@ from torch.utils.data import Dataset
 META_NAME = "meta.json"
 
 
-# --------------------------------------------------------------------------------------
-# metadata
-# --------------------------------------------------------------------------------------
-
+# --- metadata ---
 
 @dataclass
 class TraceMeta:
@@ -58,16 +54,13 @@ def read_meta(trace_dir: str | Path) -> TraceMeta:
     return TraceMeta.from_json(Path(trace_dir) / META_NAME)
 
 
-# --------------------------------------------------------------------------------------
-# writing
-# --------------------------------------------------------------------------------------
-
+# --- writing ---
 
 class ShardWriter:
     """Buffers chunks and flushes fixed-size shards.
 
-    Extraction is expensive, so writing is resumable: shards already present on disk
-    are counted by :meth:`resume_from` and skipped by the caller.
+    Extraction is expensive, so writing is resumable: resume_from() counts the shards
+    already on disk and the caller skips ahead.
     """
 
     def __init__(self, out_dir: str | Path, meta: TraceMeta, chunks_per_shard: int):
@@ -81,7 +74,7 @@ class ShardWriter:
         self._shard = len(sorted(self.dir.glob("traces_*.npy")))
 
     def add(self, traces: np.ndarray, tokens: np.ndarray) -> None:
-        """Append a batch: traces ``[B, T, L, k]`` uint8, tokens ``[B, T]`` uint32."""
+        """Append a batch: traces [B, T, L, k] uint8, tokens [B, T] uint32."""
         assert traces.dtype == np.uint8 and tokens.dtype == np.uint32
         assert traces.shape[:2] == tokens.shape
         self._traces.append(traces)
@@ -117,17 +110,14 @@ class ShardWriter:
         return TraceMeta.from_json(existing).num_chunks if existing.exists() else 0
 
 
-# --------------------------------------------------------------------------------------
-# encodings  (all order-invariant in the expert index dimension)
-# --------------------------------------------------------------------------------------
-
+# --- encodings (all order-invariant in the expert-index dimension) ---
 
 def binary_from_indices(indices: torch.Tensor, num_experts: int) -> torch.Tensor:
-    """``[..., k]`` expert indices -> ``[..., n]`` multi-hot float.
+    """[..., k] expert indices -> [..., n] multi-hot float.
 
-    This is the paper's sequence-decoder input encoding: "32-dimensional binary
-    vectors with exactly 4 ones". Duplicate indices (which corruption can create)
-    collapse to a single one, so a corrupted selection may carry fewer than k ones.
+    The paper's sequence-decoder input encoding: "32-dimensional binary vectors with
+    exactly 4 ones". Duplicate indices, which corruption can create, collapse into
+    one, so a corrupted selection may carry fewer than k ones.
     """
     shape = (*indices.shape[:-1], num_experts)
     out = torch.zeros(shape, dtype=torch.float32, device=indices.device)
@@ -136,10 +126,10 @@ def binary_from_indices(indices: torch.Tensor, num_experts: int) -> torch.Tensor
 
 
 def set_key(indices: np.ndarray) -> np.ndarray:
-    """``[..., k]`` expert indices -> ``[...]`` uint64 bitmask of the selected set.
+    """[..., k] expert indices -> [...] uint64 bitmask of the selected set.
 
-    Two selections share a key exactly when they are the same *set* of experts,
-    which is the random variable the paper's entropy/MI estimators range over.
+    Two selections share a key iff they are the same set of experts, which is the
+    random variable the entropy/MI estimators range over.
     """
     bits = (np.uint64(1) << indices.astype(np.uint64)).astype(np.uint64)
     return np.bitwise_or.reduce(bits, axis=-1)
@@ -150,11 +140,11 @@ def key_to_set(key: int) -> tuple[int, ...]:
 
 
 def corrupt(indices: np.ndarray, rate: float, rng: np.random.Generator, num_experts: int) -> np.ndarray:
-    """Independently replace a fraction ``rate`` of selections with a uniform expert.
+    """Independently replace a fraction `rate` of selections with a uniform expert.
 
-    This is the Fig. 6 noise model: it stands in for side-channel measurement error
-    and for probabilistic mitigations. Replacement can collide with an already
-    selected expert, in which case the multi-hot encoding carries fewer than k ones.
+    The Fig. 6 noise model, standing in for side-channel measurement error and for
+    probabilistic mitigations. A replacement can collide with an already selected
+    expert, in which case the multi-hot encoding carries fewer than k ones.
     """
     if rate <= 0:
         return indices
@@ -163,17 +153,14 @@ def corrupt(indices: np.ndarray, rate: float, rng: np.random.Generator, num_expe
     return np.where(mask, replacement.astype(indices.dtype), indices)
 
 
-# --------------------------------------------------------------------------------------
-# reading
-# --------------------------------------------------------------------------------------
-
+# --- reading ---
 
 class TraceDataset(Dataset):
     """Memory-mapped view over a trace directory.
 
-    Yields ``(trace_int64 [T, L', k], tokens_int64 [T])`` where ``L'`` is the number
-    of *observed* layers. ``layers`` exposes the partial-trace setting from the
-    threat model (§3): the adversary may see only a subset of layers.
+    Yields (trace_int64 [T, L', k], tokens_int64 [T]), where L' is the number of
+    observed layers. `layers` is the partial-trace setting from the threat model
+    (§3), where the adversary sees only some of them.
     """
 
     def __init__(
@@ -205,7 +192,7 @@ class TraceDataset(Dataset):
         self.noise = float(noise)
         self.seed = seed
 
-    # -- shape helpers used by the decoders ------------------------------------------
+    # shape helpers used by the decoders
     @property
     def num_layers(self) -> int:
         return len(self.layers)
@@ -245,7 +232,7 @@ class TraceDataset(Dataset):
         trace, tokens = self.raw(idx)
         trace = np.asarray(trace)
         if self.noise > 0:
-            # Deterministic per index: eval sweeps stay reproducible across workers.
+            # Keyed on the index so eval sweeps reproduce across dataloader workers.
             rng = np.random.default_rng((self.seed, idx))
             trace = corrupt(trace, self.noise, rng, self.num_experts)
         if len(self.layers) != self.meta.num_layers:
@@ -269,7 +256,7 @@ class TraceDataset(Dataset):
                 return
 
     def iter_set_keys(self, limit_tokens: int | None = None):
-        """Stream per-layer expert-set bitmasks ``[tokens, L]`` for the estimators."""
+        """Stream per-layer expert-set bitmasks [tokens, L] for the estimators."""
         seen = 0
         for shard in self._traces:
             block = np.asarray(shard).reshape(-1, self.meta.num_layers, self.meta.top_k)
